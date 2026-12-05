@@ -281,11 +281,14 @@ def test_cli_entrypoint(tmp_path: Path) -> None:
     src = tmp_path / "in.txt"
     dst = tmp_path / "out.txt"
     src.write_bytes("âœ” No problems &amp; test\n".encode("utf-8"))
+    utf8_env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
 
     res = subprocess.run(
         [sys.executable, "-m", "ftfy_rs", str(src)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        env=utf8_env,
         check=True,
     )
     assert res.stdout == "✔ No problems & test\n"
@@ -294,12 +297,15 @@ def test_cli_entrypoint(tmp_path: Path) -> None:
         [sys.executable, "-m", "ftfy_rs", "--preserve-entities", str(src)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        env=utf8_env,
         check=True,
     )
     assert res_preserve.stdout == "✔ No problems &amp; test\n"
 
     subprocess.run(
         [sys.executable, "-m", "ftfy_rs", str(src), "-o", str(dst)],
+        env=utf8_env,
         check=True,
     )
     assert dst.read_text(encoding="utf-8") == "✔ No problems & test\n"
@@ -309,6 +315,8 @@ def test_cli_entrypoint(tmp_path: Path) -> None:
         [sys.executable, "-m", "ftfy_rs", str(src), "-o", str(src)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        env=utf8_env,
     )
     assert same.returncode == 1
     assert "Can't read and write the same file" in same.stderr
@@ -318,7 +326,8 @@ def test_cli_entrypoint(tmp_path: Path) -> None:
         [sys.executable, "-m", "ftfy_rs"],
         input="schÃ¶n\n".encode("utf-8"),
         capture_output=True,
+        env=utf8_env,
         check=True,
     )
-    assert stdin_res.stdout.decode("utf-8") == "schön\n"
+    assert stdin_res.stdout.decode("utf-8").replace("\r\n", "\n") == "schön\n"
     assert os.path.exists(dst)
