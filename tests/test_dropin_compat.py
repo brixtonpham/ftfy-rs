@@ -173,6 +173,46 @@ def test_fix_text_batch_and_multithreaded() -> None:
     assert all(r == expected for r in results)
 
 
+def test_fix_text_batch_surrogates() -> None:
+    # Single paired surrogate
+    assert fix_text_batch(["Hello \ud83d\ude00 world"]) == ["Hello 😀 world"]
+    # Lone high and low surrogates
+    assert fix_text_batch(["\ud800", "\udfff", "a\ud800b\udfffc"]) == [
+        "\ufffd",
+        "\ufffd",
+        "a\ufffdb\ufffdc",
+    ]
+    # Mixed batch: clean + paired surrogate + lone surrogate + empty + mojibake
+    mixed = [
+        "",
+        "Clean ASCII document.",
+        "Hello \ud83d\ude00 world",
+        "Lone high \ud800 here",
+        "Lone low \udfff here",
+        "âœ” No problems",
+        "âœ” \ud83d\ude00 &mdash; \ud800",
+        "ＬＯＵＤ　ＮＯＩＳＥＳ",
+        "voilÃ le travail",
+        "\ud83d\udca9\udca9",
+    ]
+    assert fix_text_batch(mixed) == [fix_text(s) for s in mixed]
+
+    # Large batch (>= 256) exercising Rust multi-threaded worker pool with surrogates
+    large_mixed = mixed * 30
+    assert fix_text_batch(large_mixed) == [fix_text(s) for s in large_mixed]
+
+    # Config forwarding: fix_surrogates=False preserves surrogate strings verbatim
+    assert fix_text_batch(mixed, fix_surrogates=False) == [
+        fix_text(s, fix_surrogates=False) for s in mixed
+    ]
+    # Config forwarding: TextFixerConfig and kwargs
+    cfg = TextFixerConfig(normalization="NFKC", unescape_html=False)
+    assert fix_text_batch(mixed, config=cfg) == [fix_text(s, config=cfg) for s in mixed]
+    assert fix_text_batch(mixed, normalization="NFKC", fix_surrogates=False) == [
+        fix_text(s, normalization="NFKC", fix_surrogates=False) for s in mixed
+    ]
+
+
 def test_badness_module() -> None:
     assert is_bad("âœ”") is True
     assert is_bad("hello world") is False

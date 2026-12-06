@@ -83,8 +83,17 @@ def test_multilayer_encoding_parity() -> None:
 
 
 def test_batch_parity() -> None:
-    docs = [s for _, s in PARITY_SAMPLES if "\ud83d" not in s]
+    docs = [s for _, s in PARITY_SAMPLES] + [
+        "",
+        "Hello \ud83d\ude00 world",
+        "\ud800",
+        "\udfff",
+        "âœ” \ud83d\ude00 \ud800",
+    ]
     assert rs_ftfy.fix_text_batch(docs) == [py_ftfy.fix_text(d) for d in docs]
+    assert rs_ftfy.fix_text_batch(docs, fix_surrogates=False) == [
+        rs_ftfy.fix_text(d, fix_surrogates=False) for d in docs
+    ]
 
 
 def test_unicode_normalization_parity_sample() -> None:

@@ -24,7 +24,7 @@ from ftfy_rs import _core, bad_codecs, badness, chardata, fixes, formatting
 from ftfy_rs.badness import is_bad
 from ftfy_rs.formatting import display_ljust
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 bad_codecs.ok()
 

@@ -450,7 +450,7 @@ mod py_bindings {
     #[allow(clippy::too_many_arguments)]
     fn fix_text_batch(
         py: Python<'_>,
-        texts: Vec<String>,
+        texts: Vec<Bound<'_, PyString>>,
         unescape_html: &str,
         remove_terminal_escapes: bool,
         fix_encoding: bool,
@@ -466,7 +466,7 @@ mod py_bindings {
         remove_control_chars: bool,
         normalization: Option<&str>,
         max_decode_length: usize,
-    ) -> PyResult<Vec<String>> {
+    ) -> PyResult<Vec<Py<PyString>>> {
         let cfg = build_config(
             unescape_html,
             remove_terminal_escapes,
@@ -485,7 +485,45 @@ mod py_bindings {
             max_decode_length,
             false,
         )?;
-        Ok(py.detach(move || fixer::fix_text_batch(&texts, &cfg)))
+
+        let total = texts.len();
+        let mut rust_texts: Vec<String> = Vec::with_capacity(total);
+        let mut passthrough: Vec<(usize, Py<PyString>)> = Vec::new();
+
+        for (idx, item) in texts.iter().enumerate() {
+            if let Ok(s) = item.to_cow() {
+                rust_texts.push(s.into_owned());
+            } else if cfg.fix_surrogates {
+                let wtf8 = extract_wtf8(item)?;
+                let (clean, _) = fixes::fix_surrogates_wtf8(&wtf8);
+                rust_texts.push(clean);
+            } else {
+                passthrough.push((idx, item.clone().unbind()));
+            }
+        }
+
+        let fixed = py.detach(move || fixer::fix_text_batch(&rust_texts, &cfg));
+
+        if passthrough.is_empty() {
+            Ok(fixed
+                .into_iter()
+                .map(|s| PyString::new(py, &s).unbind())
+                .collect())
+        } else {
+            let mut out: Vec<Py<PyString>> = Vec::with_capacity(total);
+            let mut fixed_iter = fixed.into_iter();
+            let mut pass_iter = passthrough.into_iter().peekable();
+            for idx in 0..total {
+                if pass_iter.peek().is_some_and(|(p_idx, _)| *p_idx == idx) {
+                    if let Some((_, orig)) = pass_iter.next() {
+                        out.push(orig);
+                    }
+                } else if let Some(s) = fixed_iter.next() {
+                    out.push(PyString::new(py, &s).unbind());
+                }
+            }
+            Ok(out)
+        }
     }
 
     #[pyfunction]

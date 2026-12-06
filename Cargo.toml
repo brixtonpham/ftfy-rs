@@ -1,6 +1,6 @@
 [package]
 name = "ftfy-rs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.85"
 description = "Zero-dependency, pure-Rust drop-in replacement for Python ftfy via PyO3"
